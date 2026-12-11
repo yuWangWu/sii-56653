@@ -26,9 +26,8 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-	close(fdTuberia);
-	close(fdTeclas);
-	unlink("/tmp/FIFOClientServer");
+	socket_comunicacion.Close();
+	socket_conexion.Close();
 }
 
 void* hilo_comandos(void* d) {
@@ -41,7 +40,8 @@ void CMundo::RecibeComandosJugador() {
 	while (1) {
 		usleep(10);
 		char cad[100];
-		int n = read(fdTeclas, cad, sizeof(cad));
+		// int n = read(fdTeclas, cad, sizeof(cad));
+		int n = socket_comunicacion.Receive(cad, sizeof(cad));
 		unsigned char key;
 		sscanf(cad,"%c",&key);
 		if(key=='s')jugador1.velocidad.y=-4;
@@ -210,7 +210,8 @@ void CMundo::OnTimer(int value)
 			jugador1.x1, jugador1.y1, jugador1.x2, jugador1.y2,
 			jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2,
 			puntos1, puntos2);
-	write(fdTuberia, cad, strlen(cad) + 1);
+	// write(fdTuberia, cad, strlen(cad) + 1);
+	socket_comunicacion.Send(cad, strlen(cad) + 1);
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
@@ -236,25 +237,19 @@ void CMundo::Init()
 	}
 	std::cout << "Tuberia logger abierta" << std::endl;
 
-	// Tuberia servidor a cliente
-	unlink("/tmp/FIFOClientServer");
-	if (mkfifo("/tmp/FIFOClientServer", 0666) < 0) {
-		perror("No se puede abrir el FIFO");
-		exit(1);
+	if (socket_conexion.InitServer("192.168.64.6", 20000) < 0) {
+		std::cerr << "No se ha podido crear socket de conexion" << std::endl;
+		exit(-1);
 	}
-	fdTuberia = open("/tmp/FIFOClientServer", O_WRONLY);
-	if (fdTuberia < 0) {
-		perror("No se puede abrir el FIFO");
-		exit(1);
-	}
-	std::cout << "Tuberia para el cliente creada" << std::endl;
+	socket_comunicacion = socket_conexion.Accept();
+	std::cout << "Comunicacion por Sockets iniciada" << std::endl;
 
-	while ((fdTeclas = open("/tmp/FIFOTeclas", O_RDONLY)) < 0) usleep(100000);
-	if (fdTeclas < 0) {
-		perror("No se puede abrir el FIFO teclas");
-		exit(1);
+	char rx_nombre[100] = {0};
+	if (socket_comunicacion.Receive(rx_nombre, sizeof(rx_nombre) - 1) < 0) {
+		std::cerr << "Error obteniendo el nombre" << std::endl;
+		exit(-1);
 	}
-	std::cout << "Tuberia para las teclas abierta" << std::endl;
+	std::cout << "Conexion de: " << rx_nombre << std::endl;
 
 	pthread_create(&thid1, NULL, hilo_comandos, this);
 

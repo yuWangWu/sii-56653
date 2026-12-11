@@ -10,8 +10,8 @@ SET(COMMON_SRCS
     src/Vector2D.cpp
 )
 
-ADD_EXECUTABLE(servidor src/servidor.cpp src/MundoServidor.cpp ${COMMON_SRCS})
-ADD_EXECUTABLE(cliente src/cliente.cpp src/MundoCliente.cpp ${COMMON_SRCS})
+ADD_EXECUTABLE(servidor src/servidor.cpp src/MundoServidor.cpp src/Socket.cpp ${COMMON_SRCS})
+ADD_EXECUTABLE(cliente src/cliente.cpp src/MundoCliente.cpp src/Socket.cpp ${COMMON_SRCS})
 ADD_EXECUTABLE(logger src/logger.cpp)
 ADD_EXECUTABLE(bot src/bot.cpp ${COMMON_SRCS})
 

@@ -26,9 +26,7 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-	close(fdTuberia);
-	close(fdTeclas);
-	unlink("/tmp/FIFOTeclas");
+	socket_comunicacion.Close();
 }
 
 void CMundo::InitGL()
@@ -188,7 +186,8 @@ void CMundo::OnTimer(int value)
 	// }
 
 	char cad[200];
-	int n = read(fdTuberia, cad, sizeof(cad));
+	// int n = read(fdTuberia, cad, sizeof(cad));
+	int n = socket_comunicacion.Receive(cad, sizeof(cad));
 	if (n > 0) {
 	sscanf(cad, "%f %f %f %f %f %f %f %f %f %f %d %d", 
 			&esfera.centro.x, &esfera.centro.y,
@@ -212,7 +211,8 @@ void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 
 	char cad[10];
 	sprintf(cad, "%c", key);
-	write(fdTeclas, cad, strlen(cad) + 1);
+	// write(fdTeclas, cad, strlen(cad) + 1);
+	socket_comunicacion.Send(cad, strlen(cad) + 1);
 }
 
 void CMundo::Init()
@@ -237,24 +237,16 @@ void CMundo::Init()
 	}
 	std::cout << "Memoria compartida creada" << std::endl;
 
-	fdTuberia = open("/tmp/FIFOClientServer", O_RDONLY);
-	if (fdTuberia < 0) {
-		perror("No se puede abrir el FIFO");
-		exit(1);
-	}
-	std::cout << "Tuberia para el cliente abierta" << std::endl;
+	char tx_nombre[100] = {0};
+	std::cout << "Introduzca un nombre de jugador: " << std::endl;
+	std::cin >> tx_nombre;
 
-	unlink("/tmp/FIFOTeclas");
-	if (mkfifo("/tmp/FIFOTeclas", 0666) < 0) {
-		perror("Error al crear FIFO teclas");
-		exit(1);
+	if (socket_comunicacion.Connect("192.168.64.6", 20000) < 0) {
+		std::cerr << "No se ha podido establecer la comunicacion con el servidor." << std::endl;
+		exit(-1);
 	}
-	fdTeclas = open("/tmp/FIFOTeclas", O_WRONLY);
-	if (fdTeclas < 0) {
-		perror("No se puede abrir el FIFO teclas");
-		exit(1);
-	}
-	std::cout << "Tuber'ia para teclas creada" << std::endl;
+	std::cout << "Conectado correctamente." << std::endl;
+	socket_comunicacion.Send(tx_nombre, sizeof(tx_nombre) + 1);
 
 	Plano p;
 //pared inferior

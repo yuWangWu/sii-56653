@@ -17,6 +17,7 @@
 #include "Raqueta.h"
 
 #include "DatosMemCompartida.h"
+#include "Socket.h"
 
 class CMundo  
 {
@@ -43,8 +44,7 @@ public:
 	int ultimaaccion = 0;
 
 	std::ofstream fifo;
-	int fdTuberia;
-	int fdTeclas;
+	Socket socket_comunicacion;
 	DatosMemCompartida* botParams;
 };
 
