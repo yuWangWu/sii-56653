@@ -38,6 +38,8 @@ public:
 	Raqueta jugador1;
 	Raqueta jugador2;
 
+	char nombre[100] = {0};
+
 	int puntos1;
 	int puntos2;
 

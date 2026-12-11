@@ -212,7 +212,7 @@ void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 	char cad[10];
 	sprintf(cad, "%c", key);
 	// write(fdTeclas, cad, strlen(cad) + 1);
-	socket_comunicacion.Send(cad, strlen(cad) + 1);
+	socket_comunicacion.Send(cad, strlen(cad));
 }
 
 void CMundo::Init()
@@ -237,16 +237,15 @@ void CMundo::Init()
 	}
 	std::cout << "Memoria compartida creada" << std::endl;
 
-	char tx_nombre[100] = {0};
 	std::cout << "Introduzca un nombre de jugador: " << std::endl;
-	std::cin >> tx_nombre;
+	std::cin >> nombre;
 
 	if (socket_comunicacion.Connect("192.168.64.6", 20000) < 0) {
 		std::cerr << "No se ha podido establecer la comunicacion con el servidor." << std::endl;
 		exit(-1);
 	}
 	std::cout << "Conectado correctamente." << std::endl;
-	socket_comunicacion.Send(tx_nombre, sizeof(tx_nombre) + 1);
+	socket_comunicacion.Send(nombre, sizeof(nombre) + 1);
 
 	Plano p;
 //pared inferior

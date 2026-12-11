@@ -8,6 +8,7 @@
 #include <fstream>
 #include <vector>
 #include <pthread.h>
+#include <string>
 #include "Plano.h"
 
 #if _MSC_VER > 1000
@@ -32,8 +33,6 @@ public:
 	void OnTimer(int value);
 	void OnDraw();
 
-	void RecibeComandosJugador();
-
 	Esfera esfera;
 	std::vector<Plano> paredes;
 	Plano fondo_izq;
@@ -45,9 +44,16 @@ public:
 	int puntos2;
 
 	std::ofstream fifo;
-	Socket socket_conexion;
-	Socket socket_comunicacion;
+
+	Socket servidor;
+	std::vector<Socket> conexiones;
+	std::vector<std::string> nombres;
+	void GestionaConexiones();
+	void RecibeComandosJugador(int indice);
+
 	pthread_t thid1;
+	pthread_t thid_conexiones;
+	pthread_mutex_t mutex_conexiones;
 	DatosMemCompartida* botParams;
 };
 

@@ -26,29 +26,73 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-	socket_comunicacion.Close();
-	socket_conexion.Close();
+	servidor.Close();
+	for (auto x : conexiones) {
+		x.Close();
+	}
 }
 
+struct ArgsHilo {
+	CMundo* mundo;
+	int indice;
+};
+
 void* hilo_comandos(void* d) {
-	CMundo* p=(CMundo*) d;
-	p->RecibeComandosJugador();
+    ArgsHilo* args = (ArgsHilo*) d;
+    args->mundo->RecibeComandosJugador(args->indice);
+    delete args;
+    return NULL;
+}
+
+void* hilo_conexiones(void* d) {
+	CMundo* p = (CMundo*) d;
+	p->GestionaConexiones();
 	return NULL;
 }
 
-void CMundo::RecibeComandosJugador() {
+void CMundo::GestionaConexiones() {
+	int indice;
+
 	while (1) {
-		usleep(10);
+		Socket s = servidor.Accept();
+		char nombre[100] = {0};
+		if (s.Receive(nombre, sizeof(nombre)) < 0) {
+		std::cout << "Error al recibir el nomre del jugador." << std::endl;
+		exit(-1);
+		}
+		std::cout << "Nueva conexion de: " << nombre << std::endl;
+
+		pthread_mutex_lock(&mutex_conexiones);
+		conexiones.push_back(s);
+		nombres.push_back(nombre);
+		indice = conexiones.size() - 1;
+		pthread_mutex_unlock(&mutex_conexiones);	
+
+		ArgsHilo* args = new ArgsHilo{this, indice};
+		pthread_t th;
+		pthread_create(&th, NULL, hilo_comandos, args);
+		pthread_detach(th);
+	}
+}
+
+void CMundo::RecibeComandosJugador(int indice) {
+	while (1) {
 		char cad[100];
-		// int n = read(fdTeclas, cad, sizeof(cad));
-		int n = socket_comunicacion.Receive(cad, sizeof(cad));
+		if (conexiones.at(indice).Receive(cad, sizeof(cad)) < 0) {
+			std::cerr << "Desconexion de uno de los jugadores." << std::endl;
+			exit(-1);
+		};
 		unsigned char key;
-		sscanf(cad,"%c",&key);
-		if(key=='s')jugador1.velocidad.y=-4;
-		if(key=='w')jugador1.velocidad.y=4;
-		if(key=='l')jugador2.velocidad.y=-4;
-		if(key=='o')jugador2.velocidad.y=4;
-		if(key=='p')jugador2.velocidad.y=0;
+		sscanf(cad, "%c", &key);
+
+		if (indice == 0) {
+			if (key == 's') jugador1.velocidad.y = -4;
+			if (key == 'w') jugador1.velocidad.y = 4;
+		}
+		if (indice == 1) {
+			if (key == 'l') jugador2.velocidad.y = -4;
+			if (key == 'o') jugador2.velocidad.y = 4;
+		}
 	}
 }
 
@@ -211,7 +255,11 @@ void CMundo::OnTimer(int value)
 			jugador2.x1, jugador2.y1, jugador2.x2, jugador2.y2,
 			puntos1, puntos2);
 	// write(fdTuberia, cad, strlen(cad) + 1);
-	socket_comunicacion.Send(cad, strlen(cad) + 1);
+	// socket_comunicacion.Send(cad, strlen(cad) + 1);
+
+	pthread_mutex_lock(&mutex_conexiones);
+	for (size_t i = 0; i < conexiones.size(); i++) conexiones[i].Send(cad, sizeof(cad));
+	pthread_mutex_unlock(&mutex_conexiones);
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
@@ -237,21 +285,14 @@ void CMundo::Init()
 	}
 	std::cout << "Tuberia logger abierta" << std::endl;
 
-	if (socket_conexion.InitServer("192.168.64.6", 20000) < 0) {
-		std::cerr << "No se ha podido crear socket de conexion" << std::endl;
-		exit(-1);
+	pthread_mutex_init(&mutex_conexiones, NULL);
+	if (servidor.InitServer("192.168.64.6", 20000) < 0) {
+		std::cout << "No se ha podio iniciar el servidor." << std::endl;
+		exit(-1); 
 	}
-	socket_comunicacion = socket_conexion.Accept();
-	std::cout << "Comunicacion por Sockets iniciada" << std::endl;
+	pthread_create(&thid_conexiones, NULL, hilo_conexiones, this);
 
-	char rx_nombre[100] = {0};
-	if (socket_comunicacion.Receive(rx_nombre, sizeof(rx_nombre) - 1) < 0) {
-		std::cerr << "Error obteniendo el nombre" << std::endl;
-		exit(-1);
-	}
-	std::cout << "Conexion de: " << rx_nombre << std::endl;
-
-	pthread_create(&thid1, NULL, hilo_comandos, this);
+	// pthread_create(&thid1, NULL, hilo_comandos, this);
 
 	// int fd = open("/tmp/datosBot.txt", O_RDWR | O_CREAT | O_TRUNC, 0666);
 	// if (fd == -1) {
